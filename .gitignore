@@ -1,0 +1,17 @@
+# Virtual environment
+venv/
+
+# Environment variables (secrets!)
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Vector DB (large binary files)
+vector_db/
+*.sqlite3
+
+# Downloads folder
+downloades/
