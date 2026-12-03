@@ -30,7 +30,7 @@ utils/audio_processor.py   ──► FFmpeg + pydub (16kHz mono WAV, 5-min chunk
         ▼
 core/transcriber.py        ──► Groq Whisper API (default) or Local Whisper
         │
-        ├──► core/summarizer.py    ──► LCEL Map-Reduce Summary & Title (Groq Llama 3.1)
+        ├──► core/summarizer.py    ──► LCEL Map-Reduce Summary & Title (Groq GPT-OSS-20B)
         ├──► core/extractor.py     ──► Chunked Action Items / Decisions / Questions
         └──► core/vector_store.py  ──► Isolated Chroma Collection (HuggingFace Embeddings)
                                             │
@@ -77,8 +77,8 @@ core/transcriber.py        ──► Groq Whisper API (default) or Local Whisper
 ### 2. Installation
 
 ```bash
-git clone https://github.com/Sahilsr10/AI-VIDEO-ASSISTANT.git
-cd AI-VIDEO-ASSISTANT
+git clone https://github.com/Sahilsr10/MeetingMind.git
+cd MeetingMind
 
 python -m venv .venv
 source .venv/bin/activate   # On Windows: .venv\Scripts\activate
