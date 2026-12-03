@@ -1,17 +1,26 @@
-# Virtual environment
-venv/
-
-# Environment variables (secrets!)
+# Environment & secrets
 .env
+.env.local
 
-# Python cache
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python artifacts
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
 
-# Vector DB (large binary files)
-vector_db/
-*.sqlite3
-
-# Downloads folder
+# Runtime generated data
+downloads/
 downloades/
+vector_db/
+*.wav
+*.mp3
+*.mp4

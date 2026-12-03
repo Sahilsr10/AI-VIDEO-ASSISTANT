@@ -1,0 +1,31 @@
+# ── MeetingMind ── Core & Cloud Deployment Dependencies ───────────────────────
+# Python >= 3.10 recommended
+
+# ── Audio / Video Processing ──────────────────────────────────────────────────
+yt-dlp>=2024.4.9                  # Download audio streams from YouTube URLs
+pydub>=0.25.1                     # Audio conversion and chunking
+ffmpeg-python>=0.2.0              # FFmpeg bindings (system ffmpeg via packages.txt)
+audioop-lts>=0.2.1; python_version >= "3.13"  # pydub compatibility on Python 3.13+
+
+# ── Speech-to-Text & LLM Inference (Groq) ─────────────────────────────────────
+groq>=0.11.0                      # Groq Whisper API (whisper-large-v3-turbo)
+langchain>=0.2.0
+langchain-core>=0.2.0
+langchain-community>=0.2.0
+langchain-text-splitters>=0.2.0
+langchain-groq>=0.1.0             # LangChain wrapper for Groq LLMs
+
+# ── RAG Pipeline ──────────────────────────────────────────────────────────────
+chromadb>=0.5.0                   # Local vector database
+sentence-transformers>=3.0.0      # Embedding models
+langchain-huggingface>=0.0.3      # LangChain <-> HuggingFace embeddings bridge
+langchain-chroma>=0.1.0           # LangChain <-> Chroma bridge
+huggingface-hub>=0.23.0
+tiktoken>=0.7.0
+
+# ── Streamlit UI & Utilities ──────────────────────────────────────────────────
+streamlit>=1.35.0
+watchdog>=4.0.0
+python-dotenv>=1.0.0
+numpy>=1.26.0
+requests>=2.32.0

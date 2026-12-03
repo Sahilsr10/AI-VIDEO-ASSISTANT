@@ -1,64 +1,94 @@
+"""Command-line entry point for MeetingMind."""
+
 from dotenv import load_dotenv
-from utils.audio_processor import process_input
+
+load_dotenv(override=False)
+
+import argparse
+
+from core.extractor import (
+    extract_action_items,
+    extract_key_decisions,
+    extract_questions,
+)
+from core.rag_engine import ask_question, build_rag_chain
+from core.summarizer import generate_title, summarize
 from core.transcriber import transcribe_all
-from core.summarizer import summarize, generate_title
-from core.extractor import extract_action_items, extract_key_decisions, extract_questions
-from core.rag_engine import build_rag_chain, ask_question
+from utils.audio_processor import cleanup_audio_artifacts, process_input
 
 
-load_dotenv()
+def run_pipeline(
+    source: str,
+    language: str | None = "english",
+    backend: str | None = None,
+) -> dict:
+    """Run the full MeetingMind analysis pipeline on a URL or local media file."""
+    print("Starting MeetingMind pipeline...")
+    chunks: list[str] = []
+    try:
+        chunks = process_input(source=source)
+        transcript = transcribe_all(chunks, language=language, backend=backend)
+    finally:
+        if chunks:
+            cleanup_audio_artifacts(chunks)
 
-def run_pipeline(source: str) -> dict:
-    print("Starting AI Video Assistant")
-
-    chunks = process_input(source)
-
-    transcript = transcribe_all(chunks)
-    print(f"Raw transcription (first 300 chars): {transcript[:300]}")
+    print(f"Transcription complete ({len(transcript.split())} words).")
 
     title = generate_title(transcript)
-
     summary = summarize(transcript)
-
-    action_item = extract_action_items(transcript)
-
+    action_items = extract_action_items(transcript)
     decisions = extract_key_decisions(transcript)
     questions = extract_questions(transcript)
-    
-    rag_chain = build_rag_chain(transcript)
+    rag_session = build_rag_chain(transcript)
 
     return {
         "title": title,
         "transcript": transcript,
         "summary": summary,
-        "action_items": action_item,
+        "action_items": action_items,
         "key_decisions": decisions,
         "open_questions": questions,
-        "rag_chain": rag_chain,
+        "rag_session": rag_session,
     }
 
-if __name__ == "__main__":
-    # CLI entry point
-    source = input("Enter YouTube URL or local file path: ").strip()
-    result = run_pipeline(source)
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MeetingMind CLI — AI Video & Meeting Intelligence")
+    parser.add_argument("--source", help="YouTube URL or local audio/video file path")
+    parser.add_argument("--language", default="english", help="Spoken language or 'auto'")
+    parser.add_argument(
+        "--backend",
+        choices=["groq", "local"],
+        default=None,
+        help="Transcription backend ('groq' API or 'local' Whisper)",
+    )
+    args = parser.parse_args()
+
+    source = args.source or input("Enter YouTube URL or local file path: ").strip()
+    language = None if args.language == "auto" else args.language
+
+    result = run_pipeline(source=source, language=language, backend=args.backend)
 
     print("\n" + "=" * 60)
-    print(f"📌 Title: {result['title']}")
-    print(f"\n📋 Summary:\n{result['summary']}")
-    print(f"\n✅ Action Items:\n{result['action_items']}")
-    print(f"\n🔑 Key Decisions:\n{result['key_decisions']}")
-    print(f"\n❓ Open Questions:\n{result['open_questions']}")
+    print(f"Title: {result['title']}")
+    print(f"\nSummary:\n{result['summary']}")
+    print(f"\nAction Items:\n{result['action_items']}")
+    print(f"\nKey Decisions:\n{result['key_decisions']}")
+    print(f"\nOpen Questions:\n{result['open_questions']}")
     print("=" * 60)
 
-    # Phase 2 — Chat with your meeting via RAG
-    print("\n💬 Chat with your meeting (type 'exit' to quit)\n")
-    rag_chain = result["rag_chain"]
+    print("\nChat with your meeting (type 'exit' to quit)\n")
+    rag_session = result["rag_session"]
     while True:
         question = input("You: ").strip()
-        if question.lower() in ["exit", "quit", "q"]:
-            print("👋 Goodbye!")
+        if question.lower() in {"exit", "quit", "q"}:
+            print("Goodbye!")
             break
         if not question:
             continue
-        answer = ask_question(rag_chain, question)
-        print(f"\n🤖 Assistant: {answer}\n")
+        answer = ask_question(rag_session, question)
+        print(f"\nMeetingMind: {answer}\n")
+
+
+if __name__ == "__main__":
+    main()

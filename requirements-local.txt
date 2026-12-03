@@ -1,0 +1,7 @@
+# ── MeetingMind ── Optional Local Offline Whisper Dependencies ──────────────────
+# Install with: pip install -r requirements-local.txt
+-r requirements.txt
+
+openai-whisper>=20231117          # Local Whisper speech-to-text
+torch>=2.2.0                      # PyTorch backend for local Whisper
+torchaudio>=2.2.0

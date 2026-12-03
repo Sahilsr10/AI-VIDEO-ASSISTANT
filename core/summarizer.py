@@ -1,77 +1,88 @@
-from langchain_groq import ChatGroq
-from langchain_core.prompts import ChatPromptTemplate
+"""Map-reduce transcript summarization and title generation via LangChain LCEL + Groq."""
+
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_core.runnables import RunnablePassthrough, RunnableLambda
 
-import os 
+from core.config import get_groq_llm
 
-def get_llm():
-    return ChatGroq(
-        model="llama-3.1-8b-instant",
-        api_key=os.getenv("GROQ_API_KEY"),
-        temperature=0.3,
-    )
+_SUMMARY_CHUNK_SIZE = 3500
+_SUMMARY_CHUNK_OVERLAP = 200
 
 
-def split_transcript(transcript: str) -> list:
+def split_transcript(
+    transcript: str,
+    chunk_size: int = _SUMMARY_CHUNK_SIZE,
+    chunk_overlap: int = _SUMMARY_CHUNK_OVERLAP,
+) -> list[str]:
+    """Split a transcript into overlapping text chunks for map-reduce LLM processing."""
+    if not transcript or not transcript.strip():
+        raise ValueError("Transcript cannot be empty.")
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size = 3000,
-        chunk_overlap = 200
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
     )
+    return splitter.split_text(transcript.strip())
 
-    return splitter.split_text(transcript)
 
-def summarize(transcript : str) -> str:
-    llm = get_llm()
+def summarize(transcript: str, llm=None) -> str:
+    """Generate a bulleted executive summary using single-pass or map-reduce LCEL chains."""
+    chunks = split_transcript(transcript)
+    model = llm or get_groq_llm(temperature=0.3)
+
+    if len(chunks) == 1:
+        direct_prompt = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    "You are an expert meeting summarizer. Summarize this transcript into "
+                    "concise, clear markdown bullet points ('- ...') capturing the main topics, "
+                    "context, and outcomes. Only use facts present in the transcript.",
+                ),
+                ("human", "{text}"),
+            ]
+        )
+        chain = direct_prompt | model | StrOutputParser()
+        return chain.invoke({"text": chunks[0]}).strip()
 
     map_prompt = ChatPromptTemplate.from_messages(
         [
-        ("system", "Summarize this portion of a meeting transcript concisely."),
-        ("human", "{text}"),
-    ]
+            ("system", "Summarize this portion of a transcript concisely in bullet points."),
+            ("human", "{text}"),
+        ]
     )
+    map_chain = map_prompt | model | StrOutputParser()
+    chunk_summaries = [map_chain.invoke({"text": chunk}).strip() for chunk in chunks]
 
-    map_chain = map_prompt | llm | StrOutputParser()
-
-    chunks = split_transcript(transcript)
-
-    chunk_summaries = [map_chain.invoke({"text" : chunk}) for chunk in chunks]
-
-    combined = "\n\n".join(chunk_summaries)
-
-    combined_prompt = ChatPromptTemplate.from_messages(
+    reduce_prompt = ChatPromptTemplate.from_messages(
         [
-        (
-            "system",
-            "You are an expert meeting summarizer. Combine these partial summaries "
-            "into one final professional meeting summary in bullet points.",
-        ),
-        ("human", "{text}"),
-    ]
-    )
-
-    combined_chain = (
-        RunnablePassthrough() | RunnableLambda(lambda x:{"text":x}) | combined_prompt | llm | StrOutputParser()
-    )
-
-    return combined_chain.invoke(combined)
-
-def generate_title(transcipt : str) -> str:
-    llm = get_llm()
-
-    title_chain = (
-        RunnablePassthrough() | RunnableLambda(lambda x:{"text":x}) | 
-        ChatPromptTemplate.from_messages([
-             (
+            (
                 "system",
-                "Based on the meeting transcript, generate a short professional meeting title "
-                "(max 8 words). Only return the title, nothing else.",
+                "You are an expert meeting summarizer. Combine these partial summaries "
+                "into one cohesive, non-redundant executive summary formatted as markdown bullet points ('- ...').",
             ),
             ("human", "{text}"),
-        ])
-        | llm
-        |StrOutputParser()
+        ]
     )
+    reduce_chain = reduce_prompt | model | StrOutputParser()
+    return reduce_chain.invoke({"text": "\n\n".join(chunk_summaries)}).strip()
 
-    return title_chain.invoke(transcipt[:2000])
+
+def generate_title(transcript: str, llm=None) -> str:
+    """Generate a concise professional title (max 8 words) from the transcript."""
+    if not transcript or not transcript.strip():
+        raise ValueError("Transcript cannot be empty.")
+
+    model = llm or get_groq_llm(temperature=0.3)
+    title_prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "Based on the transcript, generate a short, descriptive title "
+                "(max 8 words). Return only the title text with no quotes or extra commentary.",
+            ),
+            ("human", "{text}"),
+        ]
+    )
+    chain = title_prompt | model | StrOutputParser()
+    return chain.invoke({"text": transcript.strip()[:2500]}).strip().strip('"\'')
