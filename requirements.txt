@@ -2,7 +2,7 @@
 # Python >= 3.10 recommended
 
 # ── Audio / Video Processing ──────────────────────────────────────────────────
-yt-dlp>=2024.4.9                  # Download audio streams from YouTube URLs
+yt-dlp[default]>=2025.11.12         # Download audio streams from YouTube URLs (includes yt-dlp-ejs)
 pydub>=0.25.1                     # Audio conversion and chunking
 ffmpeg-python>=0.2.0              # FFmpeg bindings (system ffmpeg via packages.txt)
 audioop-lts>=0.2.1; python_version >= "3.13"  # pydub compatibility on Python 3.13+
@@ -29,3 +29,4 @@ watchdog>=4.0.0
 python-dotenv>=1.0.0
 numpy>=1.26.0
 requests>=2.32.0
+langchain-text-splitters

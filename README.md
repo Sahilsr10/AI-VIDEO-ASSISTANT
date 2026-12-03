@@ -10,7 +10,7 @@
 - **Dual Whisper Speech-to-Text Backends**:
   - **Groq Whisper API** (`whisper-large-v3-turbo`) for fast, cloud-ready transcription with minimal server footprint.
   - **Local OpenAI Whisper** (optional offline fallback via `requirements-local.txt`) with dynamic `WHISPER_MODEL` selection.
-- **Map-Reduce Summarisation & Chunked Insight Extraction**: Handles long transcripts by chunking via `RecursiveCharacterTextSplitter` and running LangChain LCEL map-reduce chains on Groq Llama 3.1 (`llama-3.1-8b-instant`) for:
+- **Map-Reduce Summarisation & Chunked Insight Extraction**: Handles long transcripts by chunking via `RecursiveCharacterTextSplitter` and running LangChain LCEL map-reduce chains on Groq GPT-OSS-20B (`openai/gpt-oss-20b`) for:
   - Executive summary & concise title generation
   - Action items (with grounded owner attribution — marked `Unassigned` whenever a speaker is not explicitly named)
   - Key decisions & unresolved open questions
@@ -100,7 +100,7 @@ Set `GROQ_API_KEY` in `.env`:
 GROQ_API_KEY=gsk_...
 TRANSCRIPTION_BACKEND=groq
 GROQ_WHISPER_MODEL=whisper-large-v3-turbo
-GROQ_LLM_MODEL=llama-3.1-8b-instant
+GROQ_LLM_MODEL=openai/gpt-oss-20b
 WHISPER_MODEL=small
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 ```

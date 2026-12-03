@@ -1,5 +1,6 @@
 """Audio acquisition, normalization, and chunking utilities."""
 
+import importlib.util
 import os
 import re
 import shutil
@@ -10,6 +11,8 @@ from urllib.parse import urlparse
 
 import yt_dlp
 from pydub import AudioSegment
+
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 DOWNLOAD_DIR = "downloads"
 SUPPORTED_UPLOAD_EXTENSIONS = {"mp4", "mp3", "wav", "m4a", "mov", "mkv", "webm", "ogg", "flac"}
@@ -51,8 +54,13 @@ def download_youtube_audio(url: str, output_dir: str | None = None) -> str:
     target_dir.mkdir(parents=True, exist_ok=True)
 
     outtmpl = str(target_dir / "%(id)s.%(ext)s")
-    ydl_opts = {
-        "format": "bestaudio/best",
+    js_runtimes = {
+        runtime: {"path": path}
+        for runtime in ("deno", "node", "bun")
+        if (path := shutil.which(runtime))
+    }
+    ydl_opts: dict = {
+        "format": "bestaudio*/bestaudio/best",
         "outtmpl": outtmpl,
         "postprocessors": [
             {
@@ -65,10 +73,32 @@ def download_youtube_audio(url: str, output_dir: str | None = None) -> str:
         "quiet": True,
         "no_warnings": True,
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        prepared = ydl.prepare_filename(info)
-        wav_path = os.path.splitext(prepared)[0] + ".wav"
+    if js_runtimes:
+        ydl_opts["js_runtimes"] = js_runtimes
+    if importlib.util.find_spec("yt_dlp_ejs") is None:
+        ydl_opts["remote_components"] = ["ejs:github"]
+
+    cookies_file = os.getenv("YT_DLP_COOKIES_FILE", "").strip()
+    cookies_browser = os.getenv("YT_DLP_COOKIES_BROWSER", "").strip()
+    if cookies_file:
+        ydl_opts["cookiefile"] = cookies_file
+    elif cookies_browser:
+        ydl_opts["cookiesfrombrowser"] = (cookies_browser,)
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            prepared = ydl.prepare_filename(info)
+            wav_path = os.path.splitext(prepared)[0] + ".wav"
+    except yt_dlp.utils.DownloadError as exc:
+        cleaned_msg = _ANSI_ESCAPE_RE.sub("", str(exc)).strip()
+        if "sign in to confirm" in cleaned_msg.lower() or "not a bot" in cleaned_msg.lower():
+            raise RuntimeError(
+                "YouTube requires authentication for this video. "
+                "Switch to 'Upload File' to upload media directly, or set "
+                "YT_DLP_COOKIES_BROWSER=chrome (or YT_DLP_COOKIES_FILE) in .env for local runs."
+            ) from exc
+        raise RuntimeError(f"YouTube download failed: {cleaned_msg}") from exc
 
     if not os.path.isfile(wav_path):
         wav_candidates = list(target_dir.glob("*.wav"))

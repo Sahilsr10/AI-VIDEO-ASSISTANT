@@ -8,9 +8,12 @@ import wave
 from pathlib import Path
 from unittest.mock import patch
 
+import yt_dlp
+
 from utils.audio_processor import (
     chunk_audio,
     convert_to_wav,
+    download_youtube_audio,
     ensure_ffmpeg,
     is_url,
     process_input,
@@ -70,6 +73,24 @@ class AudioProcessorTests(unittest.TestCase):
     def test_process_input_missing_file_raises(self) -> None:
         with self.assertRaises(FileNotFoundError):
             process_input(source="/nonexistent/path/video.mp4")
+
+    def test_download_youtube_audio_surfaces_clean_auth_message_and_uses_cookies(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("utils.audio_processor.ensure_ffmpeg"), patch(
+                "utils.audio_processor.yt_dlp.YoutubeDL"
+            ) as mock_ydl_cls, patch.dict(os.environ, {"YT_DLP_COOKIES_BROWSER": "chrome"}):
+                mock_ydl = mock_ydl_cls.return_value.__enter__.return_value
+                mock_ydl.extract_info.side_effect = yt_dlp.utils.DownloadError(
+                    "\x1b[0;31mERROR:\x1b[0m Sign in to confirm you're not a bot."
+                )
+                with self.assertRaises(RuntimeError) as ctx:
+                    download_youtube_audio("https://youtube.com/watch?v=test", output_dir=tmpdir)
+
+                opts = mock_ydl_cls.call_args.args[0]
+                self.assertEqual(opts.get("cookiesfrombrowser"), ("chrome",))
+                self.assertEqual(opts.get("format"), "bestaudio*/bestaudio/best")
+                self.assertNotIn("\x1b", str(ctx.exception))
+                self.assertIn("Upload File", str(ctx.exception))
 
 
 if __name__ == "__main__":

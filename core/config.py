@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 
-DEFAULT_GROQ_LLM_MODEL = "llama-3.1-8b-instant"
+DEFAULT_GROQ_LLM_MODEL = "openai/gpt-oss-20b"
 DEFAULT_GROQ_WHISPER_MODEL = "whisper-large-v3-turbo"
 DEFAULT_WHISPER_MODEL = "small"
 DEFAULT_TRANSCRIPTION_BACKEND = "groq"
